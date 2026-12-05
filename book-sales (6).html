@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Book Sales</title>
+<style>
+:root{color-scheme:light;--bg:#fbf6ef;--card:#fffdf9;--ink:#3b3029;--mute:#79695c;--line:#eadfd2;--accent:#b0592f;--accent-ink:#ffffff;--tag:#f2c48a;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans Khmer","Khmer OS",system-ui,sans-serif}
+header{padding:18px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:1.4rem;margin:0}
+h2{font-size:1.05rem;margin:0 0 10px}
+button,input,textarea{font:inherit;color:inherit}
+input,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px}
+button:hover{background:var(--bg)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.main{display:grid;grid-template-columns:1fr 380px;gap:18px;padding:0 20px 28px;align-items:start}
+@media (max-width:820px){.main{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 1px 4px rgba(90,60,30,.07)}
+.books{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:12px}
+.book{text-align:left;padding:8px;display:flex;flex-direction:column;gap:6px}
+.book:hover{border-color:var(--accent)}
+.book b{font-weight:600;line-height:1.3}
+.book span{color:var(--mute)}
+.cover{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;background:var(--bg);display:block}
+.ph{display:grid;place-items:center;font-size:2rem;font-weight:700;color:var(--mute);border-bottom:4px solid var(--tag)}
+.thumb{width:44px;grid-row:span 2}
+.thumb.ph{font-size:1.1rem}
+.row{display:grid;grid-template-columns:44px 1fr auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button{width:34px;height:34px;padding:0;font-size:1.1rem}
+.qty output{min-width:24px;text-align:center}
+.r{text-align:right}
+.totals{margin:14px 0;display:grid;gap:4px}
+.totals div{display:flex;justify-content:space-between}
+.totals .big{font-size:1.35rem;font-weight:700}
+.sell{width:100%;padding:13px;background:var(--accent);color:var(--accent-ink);border:0;font-weight:700;font-size:1.05rem}
+.sell:hover{background:var(--accent);filter:brightness(1.08)}
+.sell:disabled{opacity:.5;cursor:not-allowed}
+.msg{margin-top:10px;min-height:1.4em}
+.msg.bad{color:var(--bad)}
+.empty{color:var(--mute);padding:8px 0}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600}
+.add{display:grid;grid-template-columns:1fr 110px;gap:8px;margin:10px 0}
+.add .full{grid-column:1/-1}
+.small{color:var(--mute);font-size:.88rem}
+.del{padding:2px 8px;color:var(--bad)}
+.edit{padding:2px 8px}
+.acts{display:flex;gap:6px}
+.manage li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
+.manage .who{display:flex;align-items:center;gap:8px}
+.manage .thumb{width:32px;grid-row:auto}
+ul{list-style:none;margin:0;padding:0}
+.stack>*{margin-bottom:8px}
+.bar{display:none}
+@media (max-width:600px){
+  body{padding-bottom:72px}
+  header{padding:12px}
+  h1{font-size:1.2rem}
+  .main{padding:0 10px 20px;gap:12px}
+  .panel{padding:12px}
+  .books{grid-template-columns:repeat(4,1fr);gap:6px}
+  .book{padding:4px;gap:3px;border-radius:6px}
+  .book b{font-size:.72rem;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .book span{font-size:.72rem}
+  .cover{border-radius:4px}
+  .ph{font-size:1.2rem}
+  .qty button{width:42px;height:42px}
+  .sell{padding:15px}
+  .bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:600;box-shadow:0 -2px 8px rgba(90,60,30,.15)}
+}
+</style>
+</head>
+<body>
+<header><h1>Book Sales</h1><span class="small" id="status"></span></header>
+
+<div class="main">
+  <section class="panel">
+    <h2>Books</h2>
+    <input id="search" type="search" placeholder="Search book name" aria-label="Search book name">
+    <div class="books" id="books"></div>
+    <details id="manageBox">
+      <summary>Add, edit or remove books</summary>
+      <div class="add">
+        <input id="newName" placeholder="Book name" aria-label="Book name">
+        <input id="newPrice" type="number" min="0" step="100" placeholder="Price (៛)" aria-label="Price in riel">
+        <input id="newCover" class="full" type="file" accept="image/*" aria-label="Book cover image">
+        <p class="small full" id="editHint" hidden>Editing a book. Choose a new image only if you want to change the cover.</p>
+        <button id="addBook" class="full">Add book</button>
+        <button id="cancelEdit" class="full" hidden>Cancel edit</button>
+      </div>
+      <ul class="manage" id="manage"></ul>
+    </details>
+  </section>
+
+  <aside class="panel" id="sale">
+    <h2>Current sale</h2>
+    <div id="cart"></div>
+    <div class="totals">
+      <div><span>Total books</span><span id="tBooks">0</span></div>
+      <div class="big"><span>Total price</span><span id="tPrice">0</span></div>
+    </div>
+    <button class="sell" id="sell" disabled>Sell and save</button>
+    <button id="clear" style="width:100%;margin-top:8px">Clear sale</button>
+    <div class="msg" id="msg" role="status"></div>
+
+    <details>
+      <summary>Firebase and Telegram settings</summary>
+      <div class="stack">
+        <p class="small">Firebase: paste your web app config (the firebaseConfig object from Firebase console). Books, covers and sales are saved in Firestore. Leave empty to save books only in this browser.</p>
+        <textarea id="fb" rows="7" placeholder='{ "apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..." }' aria-label="Firebase config"></textarea>
+        <p class="small">Telegram (optional): each sale is also sent to this chat.</p>
+        <input id="token" placeholder="Bot token" aria-label="Bot token" autocomplete="off">
+        <input id="chat" placeholder="Chat ID (example: -1001234567890)" aria-label="Chat ID" autocomplete="off">
+        <button id="saveSet">Save settings</button>
+      </div>
+    </details>
+  </aside>
+</div>
+
+<a class="bar" href="#sale" id="bar"><span id="barText">0 books</span><span>View sale ↓</span></a>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getFirestore,collection,addDoc,deleteDoc,updateDoc,doc,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const STARTER=[{id:"a",name:"Book A",price:5000,cover:""},{id:"b",name:"Book B",price:7500,cover:""},{id:"c",name:"Book C",price:10000,cover:""}];
+const $=id=>document.getElementById(id);
+const store={
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+let settings=store.get("settings",{token:"",chat:"",fb:""});
+let books=[],cart={},db=null,editId=null;
+
+const money=n=>Math.round(n).toLocaleString("en-US")+"៛";
+const say=(t,bad)=>{$("msg").className="msg"+(bad?" bad":"");$("msg").textContent=t};
+
+function parseConfig(text){
+  const t=text.replace(/[“”]/g,'"').replace(/[‘’]/g,"'");
+  const cfg={};
+  ["apiKey","authDomain","projectId","storageBucket","messagingSenderId","appId","measurementId"].forEach(k=>{
+    const m=t.match(new RegExp("[\"']?"+k+"[\"']?\\s*[:=]\\s*[\"']([^\"']+)[\"']"));
+    if(m)cfg[k]=m[1].trim();
+  });
+  if(!cfg.apiKey||!cfg.projectId)throw new Error("apiKey or projectId is missing. Paste the whole firebaseConfig from Firebase console.");
+  return cfg;
+}
+
+function coverEl(b,cls){
+  if(b.cover){const i=document.createElement("img");i.src=b.cover;i.alt="";i.className=cls;return i}
+  const d=document.createElement("div");d.className=cls+" ph";d.textContent=(b.name||"?").trim().charAt(0).toUpperCase();return d;
+}
+
+function fileToCover(file){
+  return new Promise((res,rej)=>{
+    const img=new Image(),url=URL.createObjectURL(file);
+    img.onload=()=>{
+      const w=240,h=Math.round(img.height*w/img.width),c=document.createElement("canvas");
+      c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);
+      URL.revokeObjectURL(url);res(c.toDataURL("image/jpeg",.75));
+    };
+    img.onerror=()=>rej(new Error("Cannot read this image"));
+    img.src=url;
+  });
+}
+
+function renderBooks(){
+  const q=$("search").value.trim().toLowerCase(),box=$("books");
+  box.textContent="";
+  books.forEach(b=>{
+    if(q&&!b.name.toLowerCase().includes(q))return;
+    const btn=document.createElement("button");
+    btn.className="book";btn.title=b.name;
+    const n=document.createElement("b");n.textContent=b.name;
+    const p=document.createElement("span");p.textContent=money(b.price);
+    btn.append(coverEl(b,"cover"),n,p);
+    btn.onclick=()=>{cart[b.id]=(cart[b.id]||0)+1;renderCart();say("")};
+    box.appendChild(btn);
+  });
+  if(!box.children.length)box.innerHTML='<p class="empty">No books found. Add a book below.</p>';
+  const m=$("manage");m.textContent="";
+  books.forEach(b=>{
+    const li=document.createElement("li"),who=document.createElement("span");
+    who.className="who";
+    const t=document.createElement("span");t.textContent=b.name+" — "+money(b.price);
+    who.append(coverEl(b,"thumb"),t);
+    const d=document.createElement("button");
+    d.className="del";d.textContent="Remove";d.setAttribute("aria-label","Remove "+b.name);
+    d.onclick=()=>removeBook(b.id);
+    const e=document.createElement("button");
+    e.className="edit";e.textContent="Edit";e.setAttribute("aria-label","Edit "+b.name);
+    e.onclick=()=>startEdit(b.id);
+    const acts=document.createElement("span");acts.className="acts";acts.append(e,d);
+    li.append(who,acts);m.appendChild(li);
+  });
+}
+
+function renderCart(){
+  const el=$("cart");el.textContent="";
+  let nb=0,total=0;
+  Object.keys(cart).forEach(id=>{
+    const b=books.find(x=>x.id===id),q=cart[id];
+    if(!b||q<=0)return;
+    nb+=q;total+=q*b.price;
+    const r=document.createElement("div");r.className="row";
+    const name=document.createElement("div");name.textContent=b.name;
+    const sub=document.createElement("div");sub.className="r";sub.textContent=money(q*b.price);
+    const qty=document.createElement("div");qty.className="qty";
+    const minus=document.createElement("button");
+    minus.textContent="−";minus.setAttribute("aria-label","Remove one "+b.name);
+    minus.onclick=()=>{cart[id]--;if(cart[id]<=0)delete cart[id];renderCart()};
+    const out=document.createElement("output");out.textContent=q;
+    const plus=document.createElement("button");
+    plus.textContent="+";plus.setAttribute("aria-label","Add one "+b.name);
+    plus.onclick=()=>{cart[id]++;renderCart()};
+    qty.append(minus,out,plus);
+    const unit=document.createElement("div");unit.className="small r";unit.textContent=money(b.price)+" each";
+    r.append(coverEl(b,"thumb"),name,sub,qty,unit);
+    el.appendChild(r);
+  });
+  if(!nb)el.innerHTML='<p class="empty">Click a book to start a sale.</p>';
+  $("tBooks").textContent=nb;$("tPrice").textContent=money(total);$("sell").disabled=!nb;
+  $("barText").textContent=nb+(nb===1?" book · ":" books · ")+money(total);
+  return {nb,total};
+}
+
+function startEdit(id){
+  const b=books.find(x=>x.id===id);if(!b)return;
+  editId=id;
+  $("newName").value=b.name;$("newPrice").value=b.price;$("newCover").value="";
+  $("addBook").textContent="Save changes";
+  $("cancelEdit").hidden=false;$("editHint").hidden=false;
+  $("manageBox").open=true;$("newName").focus();
+}
+
+function endEdit(){
+  editId=null;
+  $("newName").value="";$("newPrice").value="";$("newCover").value="";
+  $("addBook").textContent="Add book";
+  $("cancelEdit").hidden=true;$("editHint").hidden=true;
+}
+
+async function addBook(){
+  const name=$("newName").value.trim(),price=Math.round(parseFloat($("newPrice").value)),file=$("newCover").files[0];
+  if(!name||isNaN(price)||price<0){$("newName").focus();return}
+  try{
+    const cover=file?await fileToCover(file):null;
+    if(editId){
+      const data={name,price};
+      if(cover!==null)data.cover=cover;
+      if(db)await updateDoc(doc(db,"books",editId),data);
+      else{books=books.map(b=>b.id===editId?{...b,...data}:b);store.set("books",books);renderBooks();renderCart()}
+      endEdit();say("Book updated.");
+    }else{
+      if(db)await addDoc(collection(db,"books"),{name,price,cover:cover||"",createdAt:serverTimestamp()});
+      else{books.push({id:"l"+Date.now(),name,price,cover:cover||""});store.set("books",books);renderBooks()}
+      endEdit();
+    }
+  }catch(e){say("Could not save book: "+e.message,true)}
+}
+
+async function removeBook(id){
+  if(editId===id)endEdit();
+  delete cart[id];
+  try{
+    if(db)await deleteDoc(doc(db,"books",id));
+    else{books=books.filter(b=>b.id!==id);store.set("books",books);renderBooks()}
+    renderCart();
+  }catch(e){say("Could not remove book: "+e.message,true)}
+}
+
+function saleItems(){
+  return Object.keys(cart).map(id=>{
+    const b=books.find(x=>x.id===id);
+    return b&&cart[id]>0?{name:b.name,qty:cart[id],price:b.price}:null;
+  }).filter(Boolean);
+}
+
+async function sell(){
+  const items=saleItems(),{nb,total}=renderCart();
+  const useTg=settings.token&&settings.chat;
+  if(!db&&!useTg){say("Add Firebase or Telegram settings first.",true);return}
+  $("sell").disabled=true;say("Saving...");
+  const jobs=[],names=[];
+  if(db){
+    names.push("Firebase");
+    jobs.push(addDoc(collection(db,"sales"),{items,totalBooks:nb,totalPrice:total,createdAt:serverTimestamp()}));
+  }
+  if(useTg){
+    names.push("Telegram");
+    const lines=["Book sale — "+new Date().toLocaleString(),...items.map(i=>i.name+" x"+i.qty+" = "+money(i.qty*i.price)),"Total books: "+nb,"Total price: "+money(total)];
+    jobs.push(fetch("https://api.telegram.org/bot"+settings.token.replace(/\s+/g,"")+"/sendMessage",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({chat_id:settings.chat,text:lines.join("\n")})
+    }).then(r=>r.json()).then(d=>{if(!d.ok)throw new Error(d.description||"Telegram rejected the message")}));
+  }
+  const res=await Promise.allSettled(jobs);
+  const ok=names.filter((n,i)=>res[i].status==="fulfilled");
+  const bad=names.map((n,i)=>res[i].status==="rejected"?n+": "+res[i].reason.message:null).filter(Boolean);
+  if(ok.length){cart={};renderCart()}else $("sell").disabled=false;
+  if(bad.length)say((ok.length?"Saved to "+ok.join(" and ")+". ":"Not saved. ")+"Failed — "+bad.join("; "),true);
+  else say("Sold. Saved to "+ok.join(" and ")+".");
+}
+
+$("search").oninput=renderBooks;
+$("clear").onclick=()=>{cart={};renderCart();say("")};
+$("sell").onclick=sell;
+$("addBook").onclick=addBook;
+$("cancelEdit").onclick=endEdit;
+$("saveSet").onclick=()=>{
+  settings={token:$("token").value.trim(),chat:$("chat").value.trim(),fb:$("fb").value.trim()};
+  store.set("settings",settings);location.reload();
+};
+
+$("token").value=settings.token;$("chat").value=settings.chat;$("fb").value=settings.fb;
+
+if(settings.fb){
+  try{
+    db=getFirestore(initializeApp(parseConfig(settings.fb)));
+    $("status").textContent="Firebase connected";
+    onSnapshot(collection(db,"books"),snap=>{
+      books=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));
+      renderBooks();renderCart();
+    },e=>say("Firebase error: "+e.message+". Check your Firestore rules.",true));
+  }catch(e){db=null;$("status").textContent="Firebase config problem";say("Firebase config is not valid: "+e.message,true)}
+}
+if(!db){books=store.get("books",STARTER);if(!settings.fb)$("status").textContent="Saving in this browser only"}
+renderBooks();renderCart();
+</script>
+</body>
+</html>
