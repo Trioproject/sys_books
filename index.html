@@ -75,15 +75,15 @@ ul{list-style:none;margin:0;padding:0}
 </style>
 </head>
 <body>
-<header><h1>Book Sales</h1><span class="small" id="status"></span></header>
+<header><h1>កូនចាបមាស</h1><span class="small" id="status"></span></header>
 
 <div class="main">
   <section class="panel">
-    <h2>Books</h2>
+    <h2>តារាងសៀវភៅ</h2>
     <input id="search" type="search" placeholder="Search book name" aria-label="Search book name">
     <div class="books" id="books"></div>
     <details id="manageBox">
-      <summary>Add, edit or remove books</summary>
+      <summary>បន្ថែម, កែសម្រួល និងលុបសៀវភៅ</summary>
       <div class="add">
         <input id="newName" placeholder="Book name" aria-label="Book name">
         <input id="newPrice" type="number" min="0" step="100" placeholder="Price (៛)" aria-label="Price in riel">
@@ -103,12 +103,12 @@ ul{list-style:none;margin:0;padding:0}
       <div><span>Total books</span><span id="tBooks">0</span></div>
       <div class="big"><span>Total price</span><span id="tPrice">0</span></div>
     </div>
-    <button class="sell" id="sell" disabled>Sell and save</button>
+    <button class="sell" id="sell" disabled>ទូទាត់ និង​ រក្សារទុក</button>
     <button id="clear" style="width:100%;margin-top:8px">Clear sale</button>
     <div class="msg" id="msg" role="status"></div>
 
     <details>
-      <summary>Firebase and Telegram settings</summary>
+      <summary>សម្រាប់ភ្ជាប់telegram bot</summary>
       <div class="stack">
         <p class="small">Firebase: paste your web app config (the firebaseConfig object from Firebase console). Books, covers and sales are saved in Firestore. Leave empty to save books only in this browser.</p>
         <textarea id="fb" rows="7" placeholder='{ "apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..." }' aria-label="Firebase config"></textarea>
@@ -351,6 +351,92 @@ if(settings.fb){
 }
 if(!db){books=store.get("books",STARTER);if(!settings.fb)$("status").textContent="Saving in this browser only"}
 renderBooks();renderCart();
+</script>
+<!-- សរុបការលក់តាមចំណងជើង៖ paste ទាំងអស់នេះនៅពីលើ </body> -->
+<script type="module">
+import {getApps} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getFirestore,collection,onSnapshot} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const box=document.createElement("details");
+box.innerHTML=`<summary>សរុបការលក់តាមចំណងជើង</summary>
+<select id="sumRange" aria-label="រយៈពេល" style="font:inherit;margin:10px 0;padding:8px">
+  <option value="day">តាមថ្ងៃ</option>
+  <option value="month">ខែនេះ</option>
+  <option value="all">ទាំងអស់</option>
+</select>
+<input id="sumDate" type="date" aria-label="ថ្ងៃទី" style="width:auto;margin-left:8px">
+<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">
+  <thead><tr><th style="text-align:left">ថ្ងៃទី / ចំណងជើង</th><th class="r">ចំនួន</th><th class="r">ប្រាក់</th></tr></thead>
+  <tbody id="sumBody"></tbody><tfoot id="sumFoot"></tfoot>
+</table></div>
+<p class="small" id="sumNote">កំពុងទាញទិន្នន័យ...</p>`;
+document.querySelector(".main > section").appendChild(box);
+
+const $=id=>document.getElementById(id);
+const money=n=>Math.round(n).toLocaleString("en-US")+"៛";
+let sales=[];
+
+function row(parent,cells,bold){
+  const tr=document.createElement("tr");
+  cells.forEach((v,i)=>{
+    const td=document.createElement("td");
+    td.textContent=v;
+    td.style.cssText="padding:6px 4px;border-top:1px solid var(--line)"+(i?";text-align:right;white-space:nowrap":"")+(bold?";font-weight:700":"");
+    tr.appendChild(td);
+  });
+  parent.appendChild(tr);
+}
+
+function render(){
+  const range=$("sumRange").value,now=new Date();
+  const from=range==="day"?new Date(0)
+    :range==="month"?new Date(now.getFullYear(),now.getMonth(),1):new Date(0);
+  $("sumDate").hidden=range!=="day";
+  const picked=new Date($("sumDate").value+"T00:00");
+  const days=new Map();
+  sales.forEach(s=>{
+    if(!s.createdAt)return;
+    const d=s.createdAt.toDate();
+    if(d<from||(range==="day"&&d.toDateString()!==picked.toDateString()))return;
+    const key=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+    if(!days.has(key))days.set(key,new Map());
+    const sum=days.get(key);
+    (s.items||[]).forEach(i=>{
+      const t=sum.get(i.name)||{qty:0,total:0};
+      t.qty+=i.qty;t.total+=i.qty*i.price;
+      sum.set(i.name,t);
+    });
+  });
+  const body=$("sumBody"),foot=$("sumFoot");
+  body.textContent="";foot.textContent="";
+  let qty=0,total=0;
+  const two=n=>String(n).padStart(2,"0");
+  [...days].sort((a,b)=>b[0]-a[0]).forEach(([key,sum])=>{
+    const d=new Date(key);
+    let dq=0,dt=0;
+    sum.forEach(t=>{dq+=t.qty;dt+=t.total});
+    qty+=dq;total+=dt;
+    row(body,[two(d.getDate())+"/"+two(d.getMonth()+1)+"/"+d.getFullYear(),dq,money(dt)],true);
+    [...sum].sort((a,b)=>b[1].qty-a[1].qty).forEach(([name,t])=>row(body,[name,t.qty,money(t.total)]));
+  });
+  if(days.size)row(foot,["សរុបរួម",qty,money(total)],true);
+  $("sumNote").textContent=days.size?"":"មិនទាន់មានការលក់ក្នុងរយៈពេលនេះទេ។";
+}
+
+const today=new Date();
+$("sumDate").value=new Date(today-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+$("sumRange").onchange=render;
+$("sumDate").onchange=render;
+
+const app=getApps()[0];
+if(app){
+  onSnapshot(collection(getFirestore(app),"sales"),snap=>{
+    sales=snap.docs.map(d=>d.data({serverTimestamps:"estimate"}));
+    render();
+  },e=>{$("sumNote").textContent="អានទិន្នន័យមិនបាន៖ "+e.message+" (ពិនិត្យ Firestore rules)"});
+}else{
+  $("sumNote").textContent="ត្រូវភ្ជាប់ Firebase ជាមុនសិន។";
+}
 </script>
 </body>
 </html>
